@@ -28,33 +28,62 @@ def update_xacro_properties(filename, update_data):
     root = tree.getroot()
 
     for obj, attrs in update_data.items():
-        for attr_name, attr_value in attrs.items():
-            property = root.find(f".//{{http://www.ros.org/wiki/xacro}}property[@name='{obj}_{attr_name}']")
+        if isinstance(attrs, dict):
+            for attr_name, attr_value in attrs.items():
+                property = root.find(f".//{{http://www.ros.org/wiki/xacro}}property[@name='{obj}_{attr_name}']")
+
+                if property is not None:
+                    property.set('value', attr_value)
+                else:
+                    print(f'There\'s no such property: {obj}_{attr_name}')
+        elif isinstance(attrs, str):
+            property = root.find(f".//{{http://www.ros.org/wiki/xacro}}property[@name='{obj}']")
 
             if property is not None:
-                property.set('value', attr_value)
+                property.set('value', attrs)
             else:
-                print(f'There\'s no such property: {obj}_{attr_name}')
+                print(f'There\'s no such property: {obj}')
+        else:
+            print(f'Invalid data type')
     
     tree.write(filename, pretty_print=True, xml_declaration=True, encoding='UTF-8')
 
 
 def update_yaml_properties(filename, update_data):
-    import yaml
+    # with open(filename, 'r', encoding='utf-8') as file:
+    #     config = yaml.safe_load(file)
 
+    # try:
+    #     config['wheel_separation'] = float(update_data['left_wheel']['y']) - float(update_data['left_wheel']['y'])
+    #     config['wheel_radius'] = update_data['left_wheel']['radius']
+    #     if update_data['left_wheel']['radius'] != update_data['right_wheel']['radius']:
+    #         print(f'WARNING: Wheels\' radiuses are not equal.')
+    # except ValueError:
+    #     print(f'ERROR: Invalid type of argument.')
+    #     return
+    # except KeyError:
+    #     print('WARNING: No properties required in update data.')
+
+    # with open(filename, 'w', encoding='utf-8') as file:
+    #     yaml.dump(config, file, default_flow_style=False, allow_unicode=True)
+    
+    
     with open(filename, 'r', encoding='utf-8') as file:
         config = yaml.safe_load(file)
 
     try:
-        config['wheel_separation'] = update_data['left_wheel']['y'] - update_data['left_wheel']['y']
+        config['wheel_separation'] = str(float(update_data['left_wheel']['y']) - float(update_data['left_wheel']['y']))
         config['wheel_radius'] = update_data['left_wheel']['radius']
         if update_data['left_wheel']['radius'] != update_data['right_wheel']['radius']:
             print(f'WARNING: Wheels\' radiuses are not equal.')
-    except:
-        print(f'WARNING: No properties required in update data.')
+    except ValueError:
+        print(f'ERROR: Invalid type of argument.')
+        return
+    except KeyError:
+        print('WARNING: No properties required in update data.')
 
-    with open('config.yaml', 'w', encoding='utf-8') as file:
-        yaml.dump(config, filename, default_flow_style=False, allow_unicode=True)
+    with open(filename, 'w', encoding='utf-8') as file:
+        yaml.dump(config, file, default_flow_style=False, allow_unicode=True)
 
 
 
@@ -62,7 +91,7 @@ class ConfigUpdaterJSONNode(Node):
     def __init__(self):
         super().__init__('config_updater_json')
 
-        filename = ''
+        xacro_file = yaml_file = ''
 
         try:
             xacro_file = sys.argv[1]
