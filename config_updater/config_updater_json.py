@@ -78,11 +78,9 @@ def update_yaml_properties(filename, yaml_update_data):
     yaml.preserve_quotes = True
     yaml.indent(mapping=2, sequence=4, offset=2)
     
-    # Читаем файл
     with open(filename, 'r', encoding='utf-8') as f:
         data = yaml.load(f)
     
-    # Вносим изменения
     for key, value in yaml_update_data.items():
         keys = key.split('.')
         current = data
@@ -90,7 +88,6 @@ def update_yaml_properties(filename, yaml_update_data):
             current = current[k]
         current[keys[-1]] = value
     
-    # Записываем обратно
     with open(filename, 'w', encoding='utf-8') as f:
         yaml.dump(data, f)
 
