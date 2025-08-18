@@ -1,7 +1,9 @@
 import json
 import os
 import sys
-import yaml
+# import yaml
+from pathlib import Path
+from ruamel.yaml import YAML
 
 from lxml import etree
 
@@ -49,31 +51,17 @@ def update_xacro_properties(filename, update_data):
     tree.write(filename, pretty_print=True, xml_declaration=True, encoding='UTF-8')
 
 
-def update_yaml_properties(filename, update_data):
-    # with open(filename, 'r', encoding='utf-8') as file:
-    #     config = yaml.safe_load(file)
-
-    # try:
-    #     config['wheel_separation'] = float(update_data['left_wheel']['y']) - float(update_data['left_wheel']['y'])
-    #     config['wheel_radius'] = update_data['left_wheel']['radius']
-    #     if update_data['left_wheel']['radius'] != update_data['right_wheel']['radius']:
-    #         print(f'WARNING: Wheels\' radiuses are not equal.')
-    # except ValueError:
-    #     print(f'ERROR: Invalid type of argument.')
-    #     return
-    # except KeyError:
-    #     print('WARNING: No properties required in update data.')
-
-    # with open(filename, 'w', encoding='utf-8') as file:
-    #     yaml.dump(config, file, default_flow_style=False, allow_unicode=True)
-    
-    
-    with open(filename, 'r', encoding='utf-8') as file:
-        config = yaml.safe_load(file)
+def formulate_yaml_updates(update_data):
+    '''
+    Only updates:
+      - wheel_separation = left_wheel_y - right_wheel_y
+      - wheel_radius = left_wheel_radius = right_wheel_radius
+    '''
+    yaml_updates = {}
 
     try:
-        config['wheel_separation'] = str(float(update_data['left_wheel']['y']) - float(update_data['left_wheel']['y']))
-        config['wheel_radius'] = update_data['left_wheel']['radius']
+        yaml_updates['diff_drive_base_controller.ros__parameters.wheel_separation'] = float(update_data['left_wheel']['y']) - float(update_data['right_wheel']['y'])
+        yaml_updates['diff_drive_base_controller.ros__parameters.wheel_radius'] = float(update_data['left_wheel']['radius'])
         if update_data['left_wheel']['radius'] != update_data['right_wheel']['radius']:
             print(f'WARNING: Wheels\' radiuses are not equal.')
     except ValueError:
@@ -82,9 +70,29 @@ def update_yaml_properties(filename, update_data):
     except KeyError:
         print('WARNING: No properties required in update data.')
 
-    with open(filename, 'w', encoding='utf-8') as file:
-        yaml.dump(config, file, default_flow_style=False, allow_unicode=True)
+    return yaml_updates
 
+
+def update_yaml_properties(filename, yaml_update_data):
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    
+    # Читаем файл
+    with open(filename, 'r', encoding='utf-8') as f:
+        data = yaml.load(f)
+    
+    # Вносим изменения
+    for key, value in yaml_update_data.items():
+        keys = key.split('.')
+        current = data
+        for k in keys[:-1]:
+            current = current[k]
+        current[keys[-1]] = value
+    
+    # Записываем обратно
+    with open(filename, 'w', encoding='utf-8') as f:
+        yaml.dump(data, f)
 
 
 class ConfigUpdaterJSONNode(Node):
@@ -130,7 +138,8 @@ class ConfigUpdaterJSONNode(Node):
                 continue
 
             update_xacro_properties(xacro_file, update_data)
-            update_yaml_properties(yaml_file, update_data)
+            yaml_update_data = formulate_yaml_updates(update_data)
+            update_yaml_properties(yaml_file, yaml_update_data)
             print('\nUpdated successfully\n')
 
 
